@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Manna",
+    "slug": "manna-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#0B0B0C"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.emmy.mannaapp"
+    },
+    "android": {
+      "package": "com.emmy.mannaapp",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0B0C"
+      },
+      "permissions": ["FOREGROUND_SERVICE", "WAKE_LOCK"]
+    },
+    "plugins": ["react-native-track-player"]
+  }
+}

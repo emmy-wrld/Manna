@@ -1,0 +1,2 @@
+-- Leave empty or add fixture data here for local dev testing.
+-- Real users are created through the app's registration flow, not seeded manually.
