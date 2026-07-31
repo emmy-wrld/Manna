@@ -6,49 +6,61 @@ import {
   TextInput,
   StyleSheet,
   Alert,
+  ScrollView,
+  ActivityIndicator,
 } from 'react-native';
-import TrackPlayer from 'react-native-track-player';
 import { supabase } from '../supabaseClient';
 import { initTts, speak, stopSpeaking } from '../services/ttsEngine';
 import { recordActivity } from '../services/streakService';
+import { fetchPassage } from '../services/bibleApi';
+import { advanceReadingProgress } from '../services/readingPlanService';
+import {
+  loadAndPlaySessionTrack,
+  duckTo,
+  stopSessionTrack,
+} from '../services/audioPlayerService';
 
 export default function QuietTimeChamber({ route, navigation }) {
-  const { userId, currentBook, currentChapter } = route.params;
+  const { userId, ageBracket, currentBook, currentChapter } = route.params;
   const [note, setNote] = useState('');
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [isHolyGhostSession, setIsHolyGhostSession] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [passage, setPassage] = useState(null);
+  const [passageError, setPassageError] = useState(null);
+  const [isLoadingPassage, setIsLoadingPassage] = useState(false);
 
   useEffect(() => {
-    initTts();
-    setupPlayer();
-
     return () => {
       stopSpeaking();
-      TrackPlayer.stop();
+      stopSessionTrack();
     };
   }, []);
 
-  const setupPlayer = async () => {
-    try {
-      await TrackPlayer.setupPlayer();
-      await TrackPlayer.add({
-        id: 'quiet-time-loop',
-        url: require('../../assets/audio/worship-loops/secret-place-instrumental.mp3'),
-        title: 'Secret Place Instrumental',
-        artist: 'Manna',
-      });
-    } catch (err) {
-      console.warn('Player already set up or failed:', err.message);
-    }
-  };
-
   const startQuietTime = async () => {
     setIsSessionActive(true);
-    await TrackPlayer.play();
+    setIsLoadingPassage(true);
+
+    await initTts();
+    await loadAndPlaySessionTrack({
+      id: 'quiet-time-loop',
+      url: require('../../assets/audio/worship-loops/secret-place-instrumental.mp3'),
+      title: 'Personal Quiet Time',
+      artist: 'Manna',
+    });
     await speak(
       `Welcome to your personal secret place. Begin reading ${currentBook} Chapter ${currentChapter}.`
     );
+
+    try {
+      const result = await fetchPassage(currentBook, currentChapter);
+      setPassage(result);
+    } catch (err) {
+      console.warn('Passage fetch failed:', err.message);
+      setPassageError('The passage text could not be loaded, but you can still read along in your own Bible.');
+    } finally {
+      setIsLoadingPassage(false);
+    }
   };
 
   const transitionToHolyGhostSession = async () => {
@@ -83,21 +95,27 @@ export default function QuietTimeChamber({ route, navigation }) {
 
     setIsHolyGhostSession(true);
 
-    await TrackPlayer.setVolume(0.2);
+    await duckTo(0.2);
     await speak(
       'Insight recorded. Now let the fire of God saturate your space. Enter into deep intercession and pray in tongues.'
     );
-    await TrackPlayer.setVolume(1.0);
+    await duckTo(1.0);
   };
 
   const endSession = async () => {
     stopSpeaking();
-    await TrackPlayer.stop();
+    await stopSessionTrack();
 
     try {
       await recordActivity(userId);
     } catch (err) {
       console.warn('Streak update failed:', err.message);
+    }
+
+    try {
+      await advanceReadingProgress(userId, ageBracket, currentBook, currentChapter);
+    } catch (err) {
+      console.warn('Reading plan advance failed:', err.message);
     }
 
     navigation.replace('Home', { userId });
@@ -119,10 +137,24 @@ export default function QuietTimeChamber({ route, navigation }) {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>
         📖 Reading: {currentBook} {currentChapter}
       </Text>
+
+      <View style={styles.passageBox}>
+        {isLoadingPassage ? (
+          <ActivityIndicator color="#FFD700" />
+        ) : passageError ? (
+          <Text style={styles.passageError}>{passageError}</Text>
+        ) : (
+          passage?.verses.map((v) => (
+            <Text key={v.verseNumber} style={styles.verseText}>
+              <Text style={styles.verseNumber}>{v.verseNumber}</Text> {v.text}
+            </Text>
+          ))
+        )}
+      </View>
 
       <TextInput
         style={styles.input}
@@ -154,18 +186,29 @@ export default function QuietTimeChamber({ route, navigation }) {
           </TouchableOpacity>
         </>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0B0C', justifyContent: 'center', padding: 20 },
+  container: { flexGrow: 1, backgroundColor: '#0B0B0C', padding: 20 },
   centered: { flex: 1, backgroundColor: '#0B0B0C', justifyContent: 'center', padding: 24 },
   introTitle: { color: '#FFF', fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 16 },
   introSubtitle: { color: '#AAA', fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 30 },
   startButton: { backgroundColor: '#FFD700', paddingVertical: 16, borderRadius: 10, alignItems: 'center' },
   startButtonText: { color: '#0B0B0C', fontWeight: 'bold', fontSize: 16 },
   title: { color: '#FFF', fontSize: 20, fontWeight: 'bold', marginBottom: 15 },
+  passageBox: {
+    backgroundColor: '#161618',
+    borderRadius: 8,
+    padding: 15,
+    marginBottom: 20,
+    borderLeftWidth: 3,
+    borderLeftColor: '#FFD700',
+  },
+  verseText: { color: '#DDD', fontSize: 15, lineHeight: 22, marginBottom: 6 },
+  verseNumber: { color: '#FFD700', fontWeight: 'bold', fontSize: 12 },
+  passageError: { color: '#888', fontSize: 13, fontStyle: 'italic' },
   input: {
     backgroundColor: '#161618',
     color: '#FFF',

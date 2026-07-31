@@ -6,9 +6,13 @@ import {
   StyleSheet,
   ScrollView,
 } from 'react-native';
-import TrackPlayer from 'react-native-track-player';
 import { initTts, speak, stopSpeaking } from '../services/ttsEngine';
 import { recordActivity } from '../services/streakService';
+import {
+  loadAndPlaySessionTrack,
+  duckTo,
+  stopSessionTrack,
+} from '../services/audioPlayerService';
 
 const STEPS = [
   {
@@ -56,33 +60,24 @@ export default function FamilyAltarScreen({ route, navigation }) {
   const hasStarted = useRef(false);
 
   useEffect(() => {
-    initTts();
-    setupPlayer();
-
     return () => {
       stopSpeaking();
-      TrackPlayer.stop();
+      stopSessionTrack();
     };
   }, []);
-
-  const setupPlayer = async () => {
-    try {
-      await TrackPlayer.setupPlayer();
-      await TrackPlayer.add({
-        id: 'family-altar-loop',
-        url: require('../../assets/audio/worship-loops/family-altar-instrumental.mp3'),
-        title: 'Family Altar Instrumental',
-        artist: 'Manna',
-      });
-    } catch (err) {
-      console.warn('Player already set up or failed:', err.message);
-    }
-  };
 
   const startAltar = async () => {
     hasStarted.current = true;
     setStepIndex(0);
-    await TrackPlayer.play();
+
+    await initTts();
+    await loadAndPlaySessionTrack({
+      id: 'family-altar-loop',
+      url: require('../../assets/audio/worship-loops/family-altar-instrumental.mp3'),
+      title: 'Family Morning Altar',
+      artist: 'Manna',
+    });
+
     await runStep(0);
   };
 
@@ -91,10 +86,10 @@ export default function FamilyAltarScreen({ route, navigation }) {
     setIsSpeaking(true);
 
     // Duck music for the spoken prompt
-    await TrackPlayer.setVolume(0.25);
+    await duckTo(0.25);
     await speak(step.prompt);
     // Swell music back for reflection/prayer time
-    await TrackPlayer.setVolume(1.0);
+    await duckTo(1.0);
 
     setIsSpeaking(false);
   };
@@ -113,7 +108,7 @@ export default function FamilyAltarScreen({ route, navigation }) {
 
   const finishAltar = async () => {
     stopSpeaking();
-    await TrackPlayer.stop();
+    await stopSessionTrack();
 
     try {
       await recordActivity(userId);

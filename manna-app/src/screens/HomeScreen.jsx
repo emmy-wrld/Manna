@@ -85,6 +85,7 @@ export default function HomeScreen({ route, navigation }) {
           onPress={() =>
             navigation.navigate('QuietTime', {
               userId,
+              ageBracket: profile.age_bracket,
               currentBook: profile.current_book,
               currentChapter: profile.current_chapter,
             })

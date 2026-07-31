@@ -11,6 +11,7 @@ import {
 import { supabase } from '../supabaseClient';
 import { AGE_BRACKETS } from '../constants/ageBrackets';
 import AgeBracketPicker from '../components/AgeBracketPicker';
+import ChurchVerificationCard from '../components/ChurchVerificationCard';
 
 export default function RegistrationScreen({ navigation }) {
   const [fullName, setFullName] = useState('');
@@ -18,6 +19,10 @@ export default function RegistrationScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [selectedBracket, setSelectedBracket] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  // Once the account exists, we move to an optional second step so the
+  // ChurchVerificationCard has a real userId to attach to.
+  const [createdUserId, setCreatedUserId] = useState(null);
 
   const handleRegister = async () => {
     if (!fullName || !email || !password || !selectedBracket) {
@@ -68,8 +73,37 @@ export default function RegistrationScreen({ navigation }) {
       return;
     }
 
-    navigation.replace('Home', { userId });
+    // Move to the optional church-linking step rather than navigating away yet.
+    setCreatedUserId(userId);
   };
+
+  const goToHome = () => {
+    navigation.replace('Home', { userId: createdUserId });
+  };
+
+  if (createdUserId) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.header}>One Last Thing</Text>
+        <Text style={styles.subheader}>
+          If your household or ministry uses Manna, link your account to your
+          regional altar — or skip this and do it later.
+        </Text>
+
+        <ChurchVerificationCard
+          userId={createdUserId}
+          onVerificationSuccess={(branchName) => {
+            Alert.alert('Connected', `Linked to ${branchName}.`);
+            goToHome();
+          }}
+        />
+
+        <TouchableOpacity style={styles.skipButton} onPress={goToHome}>
+          <Text style={styles.skipButtonText}>Skip for now</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -120,6 +154,7 @@ export default function RegistrationScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0B0C', padding: 24, justifyContent: 'center' },
   header: { color: '#FFF', fontSize: 24, fontWeight: 'bold', marginBottom: 24, textAlign: 'center' },
+  subheader: { color: '#AAA', fontSize: 14, textAlign: 'center', lineHeight: 20, marginBottom: 20 },
   input: {
     backgroundColor: '#161618',
     color: '#FFF',
@@ -134,4 +169,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   registerButtonText: { color: '#0B0B0C', fontWeight: 'bold', fontSize: 16 },
+  skipButton: { alignItems: 'center', marginTop: 10, padding: 10 },
+  skipButtonText: { color: '#888', fontSize: 14, textDecorationLine: 'underline' },
 });

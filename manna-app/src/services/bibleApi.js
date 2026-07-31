@@ -21,16 +21,3 @@ export async function fetchPassage(book, chapter) {
     })),
   };
 }
-
-// Advances the reader's position by one chapter, non-shuffled, sequential.
-export function getNextChapter(currentBook, currentChapter, bookChapterCounts) {
-  const totalChapters = bookChapterCounts[currentBook];
-
-  if (currentChapter < totalChapters) {
-    return { book: currentBook, chapter: currentChapter + 1 };
-  }
-
-  // Chapter list exhausted for this book — caller should supply the next
-  // book in the age bracket's reading plan.
-  return { book: null, chapter: null, bookComplete: true };
-}
